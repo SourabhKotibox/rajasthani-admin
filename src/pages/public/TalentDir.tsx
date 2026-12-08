@@ -10,7 +10,9 @@ const CATS = [
 
 export default function TalentDir() {
   const profiles = useAppSelector((s) =>
-    s.data.profiles.filter((p) => p.isFeatured && p.status === 'approved'),
+    [...s.data.profiles]
+      .filter((p) => p.status === 'approved')
+      .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured))),
   );
   const subcategoriesData = useAppSelector((s) => s.subcategories);
 
@@ -57,7 +59,7 @@ export default function TalentDir() {
             Talent/Members Directory
           </h1>
           <p style={{ color: 'var(--color-muted-foreground)', marginBottom: '2rem', fontSize: '0.95rem' }}>
-            Featured professionals and members hand-picked by the Rajasthan Cine Association team.
+            Approved members of the association. Featured profiles are highlighted by the team.
           </p>
 
           {/* Search + Filter row */}

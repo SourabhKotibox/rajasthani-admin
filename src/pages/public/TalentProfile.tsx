@@ -7,9 +7,10 @@ import { CreditCard } from '@/components/Cards';
 
 export default function TalentProfile() {
   const { id } = useParams();
-  const profileId = Number(id);
-  const profile = useAppSelector((s) => s.data.profiles.find((p) => p.id === profileId && p.isFeatured));
-  const entries = useAppSelector((s) => s.data.portfolio.filter((e) => e.profileId === profileId));
+  const viewer = useAppSelector((s) => s.auth.user);
+  const stored = useAppSelector((s) => s.data.profiles.find((p) => String(p.id) === String(id)));
+  const profile = stored && (stored.status === 'approved' || viewer?.role === 'admin') ? stored : undefined;
+  const entries = useAppSelector((s) => s.data.portfolio.filter((e) => profile && String(e.profileId) === String(profile.id)));
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
@@ -20,7 +21,7 @@ export default function TalentProfile() {
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '6rem 1.25rem', textAlign: 'center' }}>
         <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🎭</div>
         <h1 className="font-serif" style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '1rem' }}>Profile not found</h1>
-        <p style={{ color: 'var(--color-muted-foreground)', marginBottom: '1.5rem' }}>This profile may not be publicly featured yet.</p>
+        <p style={{ color: 'var(--color-muted-foreground)', marginBottom: '1.5rem' }}>This profile is not public. It may still be waiting for admin approval.</p>
         <Link to="/talent" className="btn-primary">← Back to directory</Link>
       </div>
     );
@@ -79,7 +80,7 @@ export default function TalentProfile() {
                 <p style={{ fontSize: '0.9rem', color: 'var(--color-muted-foreground)', marginTop: '0.25rem' }}>aka {profile.stageName}</p>
               )}
               <p style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.875rem', color: 'var(--color-muted-foreground)', marginTop: '0.75rem' }}>
-                <MapPin size={13} /> {profile.location} · {profile.yearsOfExperience} yrs experience
+                <MapPin size={13} /> {profile.location}{Number(profile.yearsOfExperience) > 0 ? ` · ${profile.yearsOfExperience} yrs experience` : ''}
               </p>
 
               {/* Categories */}

@@ -5,9 +5,10 @@ import {
   Menu, X, LogOut, User, ChevronDown, Film, Tv, Music, Drama,
   LayoutDashboard, Settings, Briefcase, Star, BarChart3, MessageSquare,
   Users, Clapperboard, Bell, Search, ChevronRight, TrendingUp,
-  Shield, Zap, Home, Sparkles, PanelLeftClose, PanelLeftOpen, Mail, Check, LayoutTemplate, LayoutPanelLeft, Tag, UserCheck, Image as ImageIcon
+  Shield, Zap, Home, Sparkles, PanelLeftClose, PanelLeftOpen, Mail, Check, LayoutTemplate, LayoutPanelLeft, Tag, UserCheck, Image as ImageIcon, ClipboardList
 } from 'lucide-react';
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { api } from '@/api/client';
 import { WORK_TYPES } from '@/data/mock';
 
 /* ===================================================================
@@ -39,26 +40,12 @@ export function AuthLayout() {
 export function TalentLayout() {
   const user = useAppSelector((s) => s.auth.user);
   const location = useLocation();
-  
-  // Unread messages
-  const allMessages = useAppSelector(s => s.messages.items);
-  const unreadMessages = useMemo(() => {
-    if (!user) return 0;
-    return allMessages.filter(m => 
-      (m.toUserId === 'all' || m.toUserId === user.role || m.toUserId === user.id) &&
-      !m.readBy.includes(user.id)
-    ).length;
-  }, [allMessages, user]);
 
   if (!user || user.role !== 'talent') return <Navigate to="/login" replace />;
 
   const navItems = [
     { name: 'Overview', path: '/dashboard', icon: <LayoutDashboard size={16} /> },
     { name: 'My Profile', path: '/dashboard/profile', icon: <User size={16} /> },
-    { name: 'Portfolio', path: '/dashboard/portfolio', icon: <Briefcase size={16} /> },
-    { name: 'Subscription', path: '/dashboard/subscription', icon: <Star size={16} /> },
-    { name: 'Applications', path: '/dashboard/casting', icon: <Clapperboard size={16} /> },
-    { name: 'Inbox', path: '/dashboard/inbox', icon: <Mail size={16} />, badge: unreadMessages },
   ];
 
   return (
@@ -71,7 +58,7 @@ export function TalentLayout() {
             <div className="talent-sidebar-avatar">{user.fullName.charAt(0)}</div>
             <div>
               <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{user.fullName}</div>
-              <span className="badge badge-success" style={{ marginTop: '0.25rem' }}>Active</span>
+              <span className="badge badge-success" style={{ marginTop: '0.25rem' }}>Talent</span>
             </div>
           </div>
           <nav style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -81,11 +68,6 @@ export function TalentLayout() {
                 <Link key={item.path} to={item.path} className={`sidenav-link ${active ? 'active' : ''}`}>
                   <span style={{ flexShrink: 0 }}>{item.icon}</span>
                   <span style={{ flex: 1 }}>{item.name}</span>
-                  {item.badge && item.badge > 0 && (
-                    <span style={{ background: 'var(--color-danger)', color: '#fff', fontSize: '0.65rem', fontWeight: 700, padding: '0.1rem 0.4rem', borderRadius: 99 }}>
-                      {item.badge}
-                    </span>
-                  )}
                 </Link>
               );
             })}
@@ -113,6 +95,30 @@ export function AdminLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  const [queueCounts, setQueueCounts] = useState({ pending: 0, pendingEdits: 0 });
+
+  useEffect(() => {
+    if (!user || user.role !== 'admin') return;
+    let cancelled = false;
+    const load = () => {
+      api.adminStats()
+        .then((stats) => {
+          if (!cancelled) {
+            setQueueCounts({
+              pending: stats.pending ?? 0,
+              pendingEdits: stats.pendingEdits ?? 0,
+            });
+          }
+        })
+        .catch(() => {});
+    };
+    load();
+    window.addEventListener('rca-admin-stats', load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('rca-admin-stats', load);
+    };
+  }, [user, location.pathname]);
 
   if (!user || user.role !== 'admin') return <Navigate to="/login" replace />;
 
@@ -129,7 +135,8 @@ export function AdminLayout() {
       label: 'Platform Data',
       items: [
         { name: 'Users', path: '/admin/users', icon: <Users size={18} /> },
-        { name: 'Profiles', path: '/admin/profiles', icon: <User size={18} /> },
+        { name: 'Profiles', path: '/admin/profiles', icon: <User size={18} />, badge: queueCounts.pending },
+        { name: 'Profile edits', path: '/admin/profile-edits', icon: <ClipboardList size={18} />, badge: queueCounts.pendingEdits },
         { name: 'Memberships', path: '/admin/memberships', icon: <UserCheck size={18} /> },
         { name: 'Portfolios', path: '/admin/portfolio', icon: <Briefcase size={18} /> },
       ],
@@ -214,6 +221,22 @@ export function AdminLayout() {
                   >
                     <span className="admin-nav-icon">{item.icon}</span>
                     {!collapsed && <span className="admin-nav-label">{item.name}</span>}
+                    {'badge' in item && typeof item.badge === 'number' && item.badge > 0 && (
+                      <span style={{
+                        marginLeft: collapsed ? 0 : 'auto',
+                        background: '#dc2626',
+                        color: '#fff',
+                        borderRadius: 99,
+                        fontSize: '0.65rem',
+                        fontWeight: 800,
+                        minWidth: 18,
+                        height: 18,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '0 5px',
+                      }}>{item.badge}</span>
+                    )}
                     {!collapsed && isActive(item.path) && (
                       <span className="admin-nav-active-dot" />
                     )}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useAppSelector } from '@/store';
 import { MembershipCard } from '@/components/MembershipCard';
@@ -6,6 +7,7 @@ import { UploadCloud, CheckCircle, CreditCard, AlertCircle } from 'lucide-react'
 
 export default function Membership() {
   const branding = useAppSelector((s) => s.branding);
+  const user = useAppSelector((s) => s.auth.user);
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [membershipData, setMembershipData] = useState<any>(null);
@@ -43,7 +45,7 @@ export default function Membership() {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const { url } = await api.upload(fd);
+      const { url } = await api.uploadPublic(fd);
       setFormData(prev => ({ ...prev, photoUrl: url }));
       showSuccess('Photo uploaded successfully');
     } catch (err: any) {
@@ -146,6 +148,20 @@ export default function Membership() {
           <button className="btn-outline" onClick={() => window.print()}>
             Print Card
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (user?.role === 'talent') {
+    return (
+      <div className="animate-fade-in" style={{ background: 'var(--color-surface)', minHeight: '70dvh', padding: '4rem 1.25rem' }}>
+        <div style={{ maxWidth: 680, margin: '0 auto', background: 'var(--color-card)', border: '1px solid var(--color-border)', borderRadius: 16, padding: '2.5rem' }}>
+          <h1 className="font-serif" style={{ fontSize: '2rem', fontWeight: 800, marginBottom: '0.75rem' }}>Membership signup is for guests</h1>
+          <p style={{ color: 'var(--color-muted-foreground)', lineHeight: 1.65, marginBottom: '1.25rem' }}>
+            You are signed in as talent. New membership applications, payments, and photo uploads are not available on this account, so this page cannot bypass admin approval. Your registration details are edited as text from your dashboard.
+          </p>
+          <Link to="/dashboard/profile" className="btn-primary">Edit my profile</Link>
         </div>
       </div>
     );

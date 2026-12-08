@@ -1,7 +1,8 @@
 import { FormEvent, useRef, useState } from 'react';
 import { X, Send, User, Mail, Phone, BadgeCheck, Clapperboard, CheckCircle2, ChevronRight, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import type { EventItem } from '@/data/mock';
-import { useAppDispatch, login as loginAction } from '@/store';
+import { useAppDispatch, useAppSelector, login as loginAction } from '@/store';
+import { Link } from 'react-router-dom';
 
 const BASE = '/api';
 
@@ -28,6 +29,7 @@ interface Props {
 
 export default function EventApplyFlow({ event, onClose }: Props) {
   const dispatch = useAppDispatch();
+  const user = useAppSelector((s) => s.auth.user);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<Step>(1);
@@ -44,6 +46,8 @@ export default function EventApplyFlow({ event, onClose }: Props) {
   const [photoUrl, setPhotoUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [accountPending, setAccountPending] = useState(false);
+  const [resultMessage, setResultMessage] = useState('');
 
   const onStep1Submit = (e: FormEvent) => {
     e.preventDefault();
@@ -87,7 +91,10 @@ export default function EventApplyFlow({ event, onClose }: Props) {
         photoUrl: uploadedUrl,
       });
 
-      if (result.token && result.user) {
+      const pending = Boolean(result.pendingApproval || result.accountStatus === 'pending' || !result.token);
+      setAccountPending(pending);
+      setResultMessage(typeof result.message === 'string' ? result.message : '');
+      if (!pending && result.token && result.user) {
         localStorage.setItem('auth_token', result.token);
         localStorage.setItem('auth_user', JSON.stringify(result.user));
         dispatch(loginAction({ user: result.user, token: result.token }));
@@ -100,6 +107,23 @@ export default function EventApplyFlow({ event, onClose }: Props) {
       setLoading(false);
     }
   };
+
+  if (user?.role === 'talent') {
+    return (
+      <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ zIndex: 40 }}>
+        <div className="modal-box" style={{ maxWidth: 480, padding: '1.75rem' }}>
+          <h3 className="font-serif" style={{ fontSize: '1.35rem', fontWeight: 800, marginBottom: '0.6rem' }}>Applications stay with guests</h3>
+          <p style={{ fontSize: '0.9rem', color: 'var(--color-muted-foreground)', lineHeight: 1.6, marginBottom: '1rem' }}>
+            You are signed in as talent. Event applications and uploads are not available on this account. Update your text details from your dashboard — an admin reviews every change before it is public.
+          </p>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <Link to="/dashboard/profile" className="btn-primary btn-sm" onClick={onClose}>Edit my profile</Link>
+            <button type="button" className="btn-outline btn-sm" onClick={onClose}>Close</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ zIndex: 40 }}>
@@ -244,7 +268,7 @@ export default function EventApplyFlow({ event, onClose }: Props) {
                   </button>
                 </div>
                 <p style={{ fontSize: '0.72rem', color: 'var(--color-muted-foreground)', marginTop: '0.35rem' }}>
-                  You'll use this to log in to your Rajasthan Cine Association dashboard.
+                  You'll use this password after an admin approves the new account. You are not signed in by this form.
                 </p>
               </div>
 
@@ -269,13 +293,12 @@ export default function EventApplyFlow({ event, onClose }: Props) {
               <p style={{ fontSize: '0.875rem', color: 'var(--color-muted-foreground)', lineHeight: 1.7, marginBottom: '1.5rem', maxWidth: '380px', margin: '0 auto 1.5rem' }}>
                 Your application for <strong style={{ color: 'var(--color-foreground)' }}>{event.title}</strong> has been received.
                 <br /><br />
-                Your Rajasthan Cine Association talent account is ready — log in to track your application status.
+                {accountPending
+                  ? (resultMessage || 'Your account is pending admin approval. You are not signed in, and the profile is not public until an admin approves it.')
+                  : 'Your application was received.'}
               </p>
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                <button onClick={() => { window.location.href = '/dashboard'; }} className="btn-primary btn-sm">
-                  Go to Dashboard
-                </button>
-                <button onClick={onClose} className="btn-outline btn-sm">
+                <button onClick={onClose} className="btn-primary btn-sm">
                   Close
                 </button>
               </div>

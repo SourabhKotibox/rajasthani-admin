@@ -1,7 +1,7 @@
 import { useState, FormEvent } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { setProfileStatus, deleteProfile, adminUpdateProfile } from '@/store';
-import { api } from '@/api/client';
+import { api, notifyAdminStats } from '@/api/client';
 import { Search, CheckCircle2, AlertCircle, XCircle, User, Star, Trash2, Edit2, X, Eye, Bell, Mail, Phone, Globe, ArrowRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { TalentProfile } from '@/data/mock';
@@ -34,6 +34,7 @@ export default function AdminProfiles() {
     try {
       await api.setProfileStatus(id, { status, isFeatured });
       dispatch(setProfileStatus({ id, status, isFeatured }));
+      notifyAdminStats();
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to update status');
     }

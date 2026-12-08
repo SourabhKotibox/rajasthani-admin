@@ -2,6 +2,77 @@ const BASE = '/api';
 
 type Json = Record<string, unknown> | unknown[] | null;
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  fields?: string[];
+
+  constructor(message: string, status: number, code?: string, fields?: string[]) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.fields = fields;
+  }
+}
+
+export type ProfileEditRecord = {
+  id: string;
+  profileId: string;
+  userId: string;
+  status: 'pending' | 'approved' | 'rejected';
+  proposed: Record<string, unknown>;
+  reviewNote: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  fields?: string[];
+  user?: { id: string; email: string; fullName: string; role: string; accountStatus?: string } | null;
+  profile?: { id: string; displayName?: string; status?: string } | null;
+};
+
+export type ProfileEditChange = {
+  field: string;
+  from: unknown;
+  to: unknown;
+  changed: boolean;
+};
+
+export type ProfileEditDetail = ProfileEditRecord & {
+  current: Record<string, unknown>;
+  proposed: Record<string, unknown>;
+  changes: ProfileEditChange[];
+  membership?: Record<string, unknown> | null;
+};
+
+export type MyProfileResponse = {
+  user: { id: string; email: string; fullName: string; role: string; accountStatus?: string };
+  profile: Record<string, unknown> & { id?: string; status?: string; displayName?: string; photoUrl?: string };
+  membership: Record<string, unknown> | null;
+  pendingEdit: ProfileEditRecord | null;
+  latestReviewedEdit: ProfileEditRecord | null;
+  editsRequireApproval: boolean;
+};
+
+export type RegisterResponse = {
+  user: { id: string; email: string; fullName: string; role: string; accountStatus?: string };
+  profile?: { id?: string; status?: string };
+  membership?: { id?: string };
+  accountStatus: string;
+  message: string;
+};
+
+export type ProfileEditSubmitResponse = {
+  message: string;
+  editsRequireApproval: boolean;
+  appliedImmediately: boolean;
+  pendingEdit: ProfileEditRecord | null;
+  profile: Record<string, unknown>;
+};
+
+type ErrorBody = { error?: string; details?: string; code?: string; fields?: string[] };
+
 async function request<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   const token = typeof window !== 'undefined' ? window.localStorage.getItem('auth_token') : null;
@@ -12,12 +83,20 @@ async function request<T = unknown>(path: string, options: RequestInit = {}): Pr
     headers.set('Content-Type', 'application/json');
   }
   const res = await fetch(`${BASE}${path}`, { ...options, headers });
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string, details?: string };
+  const data = (await res.json().catch(() => ({}))) as T & ErrorBody;
   if (!res.ok) {
-    const msg = data.error ? (data.details ? `${data.error}: ${data.details}` : data.error) : `[${options.method || 'GET'} ${path}] failed (${res.status})`;
-    throw new Error(msg);
+    const msg = data.error
+      ? (data.details ? `${data.error}: ${data.details}` : data.error)
+      : `[${options.method || 'GET'} ${path}] failed (${res.status})`;
+    throw new ApiError(msg, res.status, data.code, data.fields);
   }
   return data;
+}
+
+export function notifyAdminStats() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('rca-admin-stats'));
+  }
 }
 
 export const api = {
@@ -27,7 +106,7 @@ export const api = {
   login: (body: Json) =>
     request<{ user: Record<string, unknown>; token: string }>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   register: (body: Json | FormData) =>
-    request<{ user: Record<string, unknown>; token: string, membership?: any }>('/auth/register', {
+    request<RegisterResponse>('/auth/register', {
       method: 'POST',
       body: body instanceof FormData ? body : JSON.stringify(body),
     }),
@@ -45,6 +124,26 @@ export const api = {
   setProfileStatus: (id: number | string, body: Json) =>
     request(`/profiles/${id}/status`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteProfile: (id: number | string) => request(`/profiles/${id}`, { method: 'DELETE' }),
+  getMyProfile: () => request<MyProfileResponse>('/profiles/me'),
+  updateMyProfile: (body: Json) =>
+    request<ProfileEditSubmitResponse>('/profiles/me', { method: 'PUT', body: JSON.stringify(body) }),
+  getProfileEdits: async (status = 'pending') => {
+    const data = await request<ProfileEditRecord[] | { items?: ProfileEditRecord[] }>(
+      `/profile-edits?status=${encodeURIComponent(status)}`,
+    );
+    return Array.isArray(data) ? data : (data.items ?? []);
+  },
+  getProfileEdit: (id: string) => request<ProfileEditDetail>(`/profile-edits/${id}`),
+  approveProfileEdit: (id: string, body: { reviewNote?: string } = {}) =>
+    request<{ edit: ProfileEditRecord; changes: ProfileEditChange[]; profile: Record<string, unknown> }>(
+      `/profile-edits/${id}/approve`,
+      { method: 'POST', body: JSON.stringify(body) },
+    ),
+  rejectProfileEdit: (id: string, body: { reviewNote?: string } = {}) =>
+    request<{ edit: ProfileEditRecord; changes: ProfileEditChange[]; profile: Record<string, unknown> }>(
+      `/profile-edits/${id}/reject`,
+      { method: 'POST', body: JSON.stringify(body) },
+    ),
 
   getPortfolio: (qs = '') => request(`/portfolio${qs}`),
   createPortfolio: (body: Json) => request('/portfolio', { method: 'POST', body: JSON.stringify(body) }),
@@ -141,6 +240,7 @@ export const api = {
     users: number;
     featured: number;
     pending: number;
+    pendingEdits: number;
     openCasting: number;
     applications: number;
     newInquiries: number;
