@@ -4,9 +4,9 @@ import { useAppDispatch, useAppSelector } from '@/store';
 import { login } from '@/store';
 import {
   LogIn, Mail, Lock, User, ShieldCheck, Eye, EyeOff,
-  Star, Film, Mic2, Camera, ArrowRight, Loader2,
+  Star, Film, Mic2, Camera, ArrowRight, Loader2, Clock, XCircle,
 } from 'lucide-react';
-import { api } from '@/api/client';
+import { ApiError, api } from '@/api/client';
 
 export default function Login() {
   const dispatch = useAppDispatch();
@@ -17,6 +17,7 @@ export default function Login() {
   const [showPass, setShowPass] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [blockCode, setBlockCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Already authenticated — redirect immediately
@@ -28,6 +29,7 @@ export default function Login() {
     e.preventDefault();
     if (loading) return;
     setError('');
+    setBlockCode(null);
     setLoading(true);
     const fd = new FormData(e.currentTarget);
     const email = String(fd.get('email'));
@@ -39,6 +41,7 @@ export default function Login() {
         // Navigate immediately after dispatch — don't wait for React to re-render
         navigate(user.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
       } catch (err) {
+        setBlockCode(err instanceof ApiError ? err.code ?? null : null);
         setError(
           err instanceof Error
             ? err.message
@@ -145,7 +148,7 @@ export default function Login() {
         <p style={{ fontSize: '0.9rem', color: 'rgba(255,255,255,0.5)', lineHeight: 1.7, maxWidth: '340px', marginBottom: '3rem' }}>
           {isAdmin
             ? 'Manage talent profiles, review applications and configure the platform from one secure console.'
-            : 'Sign in to update your portfolio, apply to open casting calls and manage your Rajasthan Cine Association professional identity.'}
+            : 'Sign in after an admin approves your registration. From your panel you can review the details you submitted and send text updates for approval.'}
         </p>
 
         {/* Stats / trust badges */}
@@ -232,8 +235,22 @@ export default function Login() {
             </p>
           </div>
 
-          {/* Error */}
-          {error && (
+          {blockCode === 'pending_approval' || blockCode === 'account_rejected' ? (
+            <div style={{
+              background: blockCode === 'pending_approval' ? '#FDF4DC' : '#FAEAEA',
+              border: `1px solid ${blockCode === 'pending_approval' ? '#f5c842' : '#fca5a5'}`,
+              borderRadius: '14px',
+              padding: '1rem 1.05rem',
+              marginBottom: '1.25rem',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem', color: blockCode === 'pending_approval' ? '#7a5200' : '#8B1A1A', fontWeight: 800 }}>
+                {blockCode === 'pending_approval' ? <Clock size={16} /> : <XCircle size={16} />}
+                {blockCode === 'pending_approval' ? 'Pending admin approval' : 'Account not approved'}
+              </div>
+              <p style={{ fontSize: '0.92rem', lineHeight: 1.55, marginBottom: '0.35rem' }}>{error}</p>
+              <p style={{ fontSize: '0.8rem', color: 'var(--color-muted-foreground)' }}>You are not signed in.</p>
+            </div>
+          ) : error ? (
             <div style={{
               background: 'var(--color-danger-bg)', border: '1px solid #fca5a5',
               color: 'var(--color-danger)', borderRadius: '10px',
@@ -242,7 +259,7 @@ export default function Login() {
             }}>
               ⚠ {error}
             </div>
-          )}
+          ) : null}
 
           {/* Form */}
           <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>

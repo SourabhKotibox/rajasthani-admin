@@ -86,9 +86,11 @@ export function TalentCard({ profile }: { profile: TalentProfile }) {
             <span key={c} className="badge badge-primary">{c}</span>
           ))}
         </div>
-        <p style={{ fontSize: '0.75rem', color: 'var(--color-muted-foreground)' }}>
-          {profile.yearsOfExperience} yrs experience
-        </p>
+        {Number(profile.yearsOfExperience) > 0 && (
+          <p style={{ fontSize: '0.75rem', color: 'var(--color-muted-foreground)' }}>
+            {profile.yearsOfExperience} yrs experience
+          </p>
+        )}
       </div>
     </Link>
   );

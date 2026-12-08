@@ -5,13 +5,14 @@ import { api } from '@/api/client';
 import {
   Users, User, Clapperboard, MessageSquare, ArrowRight,
   TrendingUp, TrendingDown, Activity, Star, Briefcase,
-  CheckCircle, Clock, AlertCircle, ChevronRight, Zap,
+  CheckCircle, Clock, AlertCircle, ChevronRight, Zap, ClipboardList,
 } from 'lucide-react';
 
 type AdminStats = {
   users: number;
   featured: number;
   pending: number;
+  pendingEdits?: number;
   openCasting: number;
   applications: number;
   newInquiries: number;
@@ -40,6 +41,7 @@ export default function AdminDashboard() {
   const openCasting = liveStats?.openCasting ?? casting.filter(c => c.status === 'open').length;
   const featuredProfiles = liveStats?.featured ?? profiles.filter(p => p.isFeatured).length;
   const totalApplications = liveStats?.applications ?? applications?.length ?? 0;
+  const pendingEdits = liveStats?.pendingEdits ?? 0;
   const totalPortfolio = useAppSelector((s) => s.data.portfolio).length;
 
   const stats = [
@@ -100,6 +102,18 @@ export default function AdminDashboard() {
       accentBg: '#ecfdf5',
     },
     {
+      title: 'Profile edits',
+      value: pendingEdits,
+      sub: 'Text changes waiting for review',
+      to: '/admin/profile-edits',
+      icon: <ClipboardList size={22} />,
+      alert: pendingEdits,
+      trend: 'review',
+      up: true,
+      accent: '#7c3aed',
+      accentBg: '#f3e8ff',
+    },
+    {
       title: 'Inquiries',
       value: inquiries.length,
       sub: 'Industry messages',
@@ -114,6 +128,14 @@ export default function AdminDashboard() {
   ];
 
   const quickActions = [
+    {
+      label: 'Review profile edits',
+      desc: 'Approve or reject text changes',
+      to: '/admin/profile-edits',
+      count: pendingEdits,
+      urgent: pendingEdits > 0,
+      icon: <ClipboardList size={16} />,
+    },
     {
       label: 'Review pending profiles',
       desc: 'Approve or reject talent',
@@ -196,6 +218,14 @@ export default function AdminDashboard() {
             {pendingProfiles > 0 && (
               <span style={{ background: 'rgba(255,255,255,0.25)', borderRadius: '99px', padding: '0.05rem 0.45rem', fontSize: '0.72rem' }}>
                 {pendingProfiles}
+              </span>
+            )}
+          </Link>
+          <Link to="/admin/profile-edits" className="btn-outline btn-sm" style={{ gap: '0.4rem' }}>
+            Profile edits
+            {pendingEdits > 0 && (
+              <span style={{ background: '#dc2626', color: '#fff', borderRadius: '99px', padding: '0.05rem 0.45rem', fontSize: '0.72rem' }}>
+                {pendingEdits}
               </span>
             )}
           </Link>

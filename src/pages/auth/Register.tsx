@@ -1,11 +1,9 @@
 import { FormEvent, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAppDispatch } from '@/store';
-import { register } from '@/store';
+import { Link } from 'react-router-dom';
 import {
   Mail, Lock, User, ArrowRight, Eye, EyeOff, CheckCircle2,
   Film, Star, Camera, Mic2, Loader2, UploadCloud, Phone,
-  MapPin, CreditCard, Briefcase, GraduationCap
+  MapPin, CreditCard, Briefcase, GraduationCap, Clock
 } from 'lucide-react';
 import { api } from '@/api/client';
 
@@ -43,14 +41,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function Register() {
-  const dispatch = useAppDispatch();
-  const navigate = useNavigate();
   const [showPass, setShowPass] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [photoUrl, setPhotoUrl] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [submitted, setSubmitted] = useState<{ message: string; name: string; email: string } | null>(null);
 
   const focusStyle = (key: string) =>
     focused === key ? { borderColor: 'var(--color-primary)', boxShadow: '0 0 0 3px var(--color-primary-subtle)' } : {};
@@ -75,69 +72,47 @@ export default function Register() {
 
     void (async () => {
       try {
-        const { user, token, membership } = await api.register(fd) as any;
-        dispatch(register({ user, token } as never));
-
-        if (membership && membership.id) {
-          const order = await api.createOrder({
-            amount: 1000,
-            currency: 'INR',
-            membershipId: membership.id,
-            applicantEmail: String(fd.get('email'))
-          }) as any;
-
-          const options = {
-            key: order.keyId || 'dummy_key',
-            amount: order.amount,
-            currency: order.currency,
-            name: 'Rajasthan Cine Association',
-            description: 'Registration & Membership Fee',
-            order_id: order.id,
-            handler: async (response: any) => {
-              try {
-                if (!order.mock) {
-                  await api.verifyPayment({
-                    razorpay_order_id: response.razorpay_order_id,
-                    razorpay_payment_id: response.razorpay_payment_id,
-                    razorpay_signature: response.razorpay_signature,
-                    membershipId: membership.id
-                  });
-                }
-                navigate('/dashboard', { replace: true });
-              } catch (err: any) {
-                setError(err.message || 'Payment verification failed');
-                setLoading(false);
-              }
-            },
-            prefill: {
-              name: String(fd.get('fullName')),
-              email: String(fd.get('email')),
-              contact: String(fd.get('contact') || '')
-            },
-            theme: { color: '#F5C842' },
-            modal: {
-              ondismiss: () => {
-                navigate('/dashboard', { replace: true });
-              }
-            }
-          };
-
-          if (order.mock) {
-            setTimeout(() => options.handler({}), 1500);
-          } else {
-            const rzp = new (window as any).Razorpay(options);
-            rzp.on('payment.failed', (r: any) => setError(r.error.description));
-            rzp.open();
-          }
-        } else {
-          navigate('/dashboard', { replace: true });
-        }
+        const result = await api.register(fd);
+        setSubmitted({
+          message: result.message || 'Your account is pending admin approval. You can sign in after an admin approves your profile.',
+          name: result.user?.fullName || String(fd.get('fullName') || ''),
+          email: result.user?.email || String(fd.get('email') || ''),
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Registration failed.');
+      } finally {
         setLoading(false);
       }
     })();
   };
+
+  if (submitted) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: '2rem 1.25rem', background: 'linear-gradient(180deg, #1C1917 0%, #2c1f08 42%, var(--color-background) 42%)' }}>
+        <div style={{ width: '100%', maxWidth: 560, background: 'var(--color-card)', border: '1px solid var(--color-border)', borderRadius: 20, padding: '2.25rem 2rem', boxShadow: '0 20px 50px rgba(0,0,0,0.18)' }}>
+          <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#FDF4DC', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem' }}>
+            <Clock size={30} color="#7a5200" />
+          </div>
+          <p style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#7a5200', marginBottom: '0.4rem' }}>Registration received</p>
+          <h1 className="font-serif" style={{ fontSize: '2rem', fontWeight: 800, lineHeight: 1.15, marginBottom: '0.75rem' }}>Submitted, pending admin approval</h1>
+          <p style={{ fontSize: '1rem', lineHeight: 1.65, marginBottom: '1rem' }}>{submitted.message}</p>
+          <div style={{ background: 'var(--color-surface)', borderRadius: 12, padding: '0.9rem 1rem', marginBottom: '1rem', fontSize: '0.9rem' }}>
+            <div><strong>{submitted.name}</strong></div>
+            <div style={{ color: 'var(--color-muted-foreground)' }}>{submitted.email}</div>
+          </div>
+          <ul style={{ margin: '0 0 1.25rem', paddingLeft: '1.1rem', color: 'var(--color-muted-foreground)', fontSize: '0.9rem', lineHeight: 1.7 }}>
+            <li>You are not signed in, and this profile is not on the public site yet.</li>
+            <li>Signing in before approval shows the pending message from the association.</li>
+            <li>After an admin approves you, the same email and password open your profile.</li>
+          </ul>
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <Link to="/login" className="btn-primary">Go to sign in</Link>
+            <Link to="/" className="btn-outline">Back to the site</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -421,7 +396,7 @@ export default function Register() {
               style={{ width: '100%', justifyContent: 'center', padding: '0.9rem', fontSize: '0.95rem', borderRadius: '14px', fontWeight: 700, opacity: loading ? 0.7 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}
             >
               {loading ? <Loader2 size={17} style={{ animation: 'spin 1s linear infinite' }} /> : null}
-              {loading ? 'Creating your ID…' : <><span>Create My Rajasthan Cine Association ID</span> <ArrowRight size={17} /></>}
+              {loading ? 'Submitting registration…' : <><span>Submit for admin approval</span> <ArrowRight size={17} /></>}
             </button>
           </form>
 

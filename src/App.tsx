@@ -29,9 +29,6 @@ import AdminPortfolio from './pages/admin/Portfolio';
 import AdminApplications from './pages/admin/Applications';
 import TalentDashboard from './pages/talent/Dashboard';
 import TalentProfileEdit from './pages/talent/Profile';
-import TalentPortfolio from './pages/talent/Portfolio';
-import TalentSubscription from './pages/talent/Subscription';
-import TalentApplications from './pages/talent/Applications';
 import AdminMail from './pages/admin/Mail';
 import AdminNotifications from './pages/admin/Notifications';
 import AdminSettings from './pages/admin/Settings';
@@ -42,7 +39,7 @@ import AdminEvents from './pages/admin/Events';
 import AdminTestimonials from './pages/admin/Testimonials';
 import AdminCategories from './pages/admin/Categories';
 import AdminMemberships from './pages/admin/Memberships';
-import TalentInbox from './pages/talent/Inbox';
+import AdminProfileEdits from './pages/admin/ProfileEdits';
 import ScrollToTop from './components/ScrollToTop';
 import GlobalBrandEffect from './components/GlobalBrandEffect';
 
@@ -92,16 +89,14 @@ function AppRoutes() {
           <Route path="/dashboard" element={<TalentLayout />}>
             <Route index element={<TalentDashboard />} />
             <Route path="profile" element={<TalentProfileEdit />} />
-            <Route path="portfolio" element={<TalentPortfolio />} />
-            <Route path="subscription" element={<TalentSubscription />} />
-            <Route path="casting" element={<TalentApplications />} />
-            <Route path="inbox" element={<TalentInbox />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Route>
 
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboard />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="profiles" element={<AdminProfiles />} />
+            <Route path="profile-edits" element={<AdminProfileEdits />} />
             <Route path="portfolio" element={<AdminPortfolio />} />
             <Route path="memberships" element={<AdminMemberships />} />
             <Route path="casting" element={<AdminCasting />} />
